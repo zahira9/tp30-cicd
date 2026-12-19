@@ -9,7 +9,6 @@ pipeline {
     agent any
 
     options {
-        sandbox false
         timestamps()
         disableConcurrentBuilds()
         buildDiscarder(logRotator(numToKeepStr: '10'))
