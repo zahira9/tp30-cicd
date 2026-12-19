@@ -69,20 +69,25 @@ pipeline {
 
         stage('Smoke test') {
             steps {
+                // Le conteneur est joignable depuis l'hote (port publie) ; on le
+                // teste avec une image "curl" sur le reseau par defaut de Docker,
+                // ce qui fonctionne aussi quand Jenkins est lui-meme conteneurise.
                 sh """
+                    set -e
                     for i in \$(seq 1 30); do
-                      if curl -fsS http://localhost:${APP_PORT}/actuator/health | grep -q '"status":"UP"'; then
-                        echo "Application UP (tentative \$i)"; exit 0
+                      if docker run --rm --network host curlimages/curl:8.11.0 \\
+                           -fsS http://localhost:${APP_PORT}/actuator/health | grep -q '"status":"UP"'; then
+                        echo "Application UP (tentative \$i)"; break
                       fi
                       sleep 3
                     done
-                    echo "Health check KO"; docker logs tp30-app-agently; exit 1
+                    docker run --rm --network host curlimages/curl:8.11.0 -fsS http://localhost:${APP_PORT}/api/hello
+                    docker run --rm --network host curlimages/curl:8.11.0 -fsS -X POST \
+                      -H 'Content-Type: application/json' \
+                      -d '{\\"name\\":\\"Produit CI/CD\\",\\"price\\":42.0}' \
+                      http://localhost:${APP_PORT}/api/products
+                    docker run --rm --network host curlimages/curl:8.11.0 -fsS http://localhost:${APP_PORT}/api/products
                 """
-                sh "curl -fsS http://localhost:${APP_PORT}/api/hello"
-                sh """curl -fsS -X POST http://localhost:${APP_PORT}/api/products \\
-                    -H 'Content-Type: application/json' \\
-                    -d '{"name":"Produit CI/CD","price":42.0}'"""
-                sh "curl -fsS http://localhost:${APP_PORT}/api/products"
             }
         }
     }
