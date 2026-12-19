@@ -34,9 +34,9 @@ pipeline {
             steps {
                 echo '=== Tests unitaires (Surefire) + couverture (Jacoco) ==='
                 script {
-                    // Image outil (JDK 17 + Maven) : construite au 1er build, reutilisee ensuite
-                    def toolImage = docker.image("${env.IMAGE_NAME}:tools")
-                    toolImage.build("-f docker/tools.Dockerfile docker")
+                    // Image outil (JDK 17 + Maven) : construite a chaque build, puis
+                    // utilisee comme agent ephemere pour compiler et tester.
+                    def toolImage = docker.build("${env.IMAGE_NAME}:tools", "-f docker/tools.Dockerfile docker")
                     toolImage.inside('-u root') {
                         sh 'mvn -B -ntp -f app/pom.xml clean verify'
                     }
@@ -52,8 +52,9 @@ pipeline {
         stage('Docker build') {
             steps {
                 script {
+                    // build(image, args) : args doit terminer par le contexte de build
                     docker.build(env.APP_IMAGE,
-                        "--build-arg APP_BUILD=${env.BUILD_NUMBER ?: 'local'} -f app/Dockerfile app")
+                        "-f app/Dockerfile --build-arg APP_BUILD=${env.BUILD_NUMBER ?: 'local'} app")
                 }
             }
         }

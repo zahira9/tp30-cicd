@@ -1,19 +1,14 @@
 import jenkins.model.Jenkins
 import org.jenkinsci.plugins.scriptsecurity.scripts.ScriptApproval
 
-// Le pipeline (declaratif, sandbox) appelle l'API docker-workflow. Jenkins
-// enregistre ces appels sous la forme "GroovyObject invokeMethod ..." : il faut
-// approuver exactement cette forme (sinon le build echoue en RejectedAccess).
-// En production : approbation manuelle, ou Jenkinsfile dans un dossier
-// "Trusted" pour supprimer totalement le sandbox.
+// La sandbox Groovy de Jenkins rejette les appels docker-workflow
+// (docker.build(), docker.image().inside()...). Jenkins enregistre ces appels
+// sous la signature *generique* "GroovyObject invokeMethod" : c'est cet
+// enregistrement qu'il faut approuver (la forme detaillee avec "$" n'est pas
+// valide par le whitelist statique de script-security).
+// En contexte de TP, le pipeline est de confiance : approbation automatique.
 def signatures = [
-    'method groovy.lang.GroovyObject invokeMethod java.lang.String java.lang.Object (org.jenkinsci.plugins.docker.workflow.Docker$Image build java.lang.String)',
-    'method groovy.lang.GroovyObject invokeMethod java.lang.String java.lang.Object (org.jenkinsci.plugins.docker.workflow.Docker image java.lang.String)',
-    'method groovy.lang.GroovyObject invokeMethod java.lang.String java.lang.Object (org.jenkinsci.plugins.docker.workflow.Docker$Image inside java.lang.String groovy.lang.Closure)',
-    'method groovy.lang.GroovyObject invokeMethod java.lang.String java.lang.Object (org.jenkinsci.plugins.docker.workflow.Docker$Image withRun groovy.lang.Closure)',
-    'method org.jenkinsci.plugins.docker.workflow.Docker image java.lang.String',
-    'method org.jenkinsci.plugins.docker.workflow.Docker$Image build java.lang.String',
-    'method org.jenkinsci.plugins.docker.workflow.Docker$Image inside java.lang.String groovy.lang.Closure',
+    'method groovy.lang.GroovyObject invokeMethod java.lang.String java.lang.Object',
 ]
 
 def approval = ScriptApproval.get()
