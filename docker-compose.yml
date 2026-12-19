@@ -18,6 +18,12 @@ services:
       VOLUMES: 1
       SERVICES: 1
       POST: 1
+      INFO: 1
+      EVENTS: 1
+      SYSTEM: 1
+      AUTH: 1
+      VERSION: 1
+      PLUGINS: 1
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
     networks: [tp30]

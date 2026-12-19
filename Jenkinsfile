@@ -31,9 +31,10 @@ pipeline {
             steps {
                 echo '=== Tests unitaires (Surefire) + couverture (Jacoco) ==='
                 script {
-                    // Image outil = image applicative (JDK 17 + Maven embarques)
-                    def buildImage = docker.image("${env.IMAGE_NAME}:latest")
-                    buildImage.inside('-u root') {
+                    // Image outil (JDK 17 + Maven) : construite au 1er build, reutilisee ensuite
+                    def toolImage = docker.image("${env.IMAGE_NAME}:tools")
+                    toolImage.build("-f docker/tools.Dockerfile docker")
+                    toolImage.inside('-u root') {
                         sh 'mvn -B -ntp -f app/pom.xml clean verify'
                     }
                 }
