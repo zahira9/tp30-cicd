@@ -30,10 +30,12 @@ pipeline {
         stage('Tests & couverture') {
             steps {
                 echo '=== Tests unitaires (Surefire) + couverture (Jacoco) ==='
-                // Image outil = image applicative (JDK 17 + Maven embarques)
-                def buildImage = docker.image("${env.IMAGE_NAME}:latest")
-                buildImage.inside('-u root') {
-                    sh 'mvn -B -ntp -f app/pom.xml clean verify'
+                script {
+                    // Image outil = image applicative (JDK 17 + Maven embarques)
+                    def buildImage = docker.image("${env.IMAGE_NAME}:latest")
+                    buildImage.inside('-u root') {
+                        sh 'mvn -B -ntp -f app/pom.xml clean verify'
+                    }
                 }
             }
             post {
