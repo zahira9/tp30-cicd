@@ -72,8 +72,14 @@ pipeline {
                 // Le conteneur est joignable depuis l'hote (port publie) ; on le
                 // teste avec une image "curl" sur le reseau par defaut de Docker,
                 // ce qui fonctionne aussi quand Jenkins est lui-meme conteneurise.
-                // Fichier de payload : evite tout probleme d'echappement du JSON
-                writeFile file: 'smoke-product.json', text: '{"name":"Produit CI/CD","price":42.0}'
+                // Payload ecrit dans un dossier local, puis envoye dans une image
+                // jetable : aucun probleme d'echappement ni de chemin de volume.
+                writeFile file: 'smoke/payload.json', text: '{"name":"Produit CI/CD","price":42.0}'
+                writeFile file: 'smoke/Dockerfile', text: """
+                    FROM curlimages/curl:8.11.0
+                    COPY payload.json /tmp/p.json
+                    ENTRYPOINT ["curl", "-fsS"]
+                """.stripIndent()
                 sh """
                     set -e
                     for i in \$(seq 1 30); do
@@ -84,8 +90,9 @@ pipeline {
                       sleep 3
                     done
                     docker run --rm --network host curlimages/curl:8.11.0 -fsS http://localhost:${APP_PORT}/api/hello
-                    docker run --rm --network host -v "\$PWD/smoke-product.json:/tmp/p.json:ro" \\
-                      curlimages/curl:8.11.0 -fsS -X POST -H 'Content-Type: application/json' \\
+                    docker build -q -t tp30-smoke-client smoke/
+                    docker run --rm --network host tp30-smoke-client \\
+                      -X POST -H 'Content-Type: application/json' \\
                       --data-binary @/tmp/p.json http://localhost:${APP_PORT}/api/products
                     docker run --rm --network host curlimages/curl:8.11.0 -fsS http://localhost:${APP_PORT}/api/products
                 """
