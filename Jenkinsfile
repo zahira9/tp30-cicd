@@ -15,6 +15,12 @@ pipeline {
         timeout(time: 25, unit: 'MINUTES')
     }
 
+    // Lien "GitHub hook trigger for GITScm polling" : un push GitHub
+    // (webhook -> ngrok -> Jenkins) declenche automatiquement ce pipeline.
+    triggers {
+        githubPush()
+    }
+
     environment {
         IMAGE_NAME = 'tp30-cicd-service'
         APP_PORT   = '8082'
