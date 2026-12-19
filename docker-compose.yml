@@ -1,0 +1,72 @@
+# TP 30 - Jenkins + Docker + ngrok
+#   docker compose up -d --build
+#   Jenkins  : http://localhost:8081     (admin / admin)
+#   tunnel   : URL publique ngrok dans `docker compose logs -f ngrok`
+services:
+
+  docker-proxy:
+    # Permet a Jenkins (conteneur) d'utiliser le moteur Docker de l'hote
+    # de facon portable : Windows, macOS et Linux.
+    image: tecnativa/docker-socket-proxy
+    container_name: tp30-docker-proxy
+    environment:
+      CONTAINERS: 1
+      IMAGES: 1
+      BUILD: 1
+      EXEC: 1
+      NETWORKS: 1
+      VOLUMES: 1
+      SERVICES: 1
+      POST: 1
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks: [tp30]
+
+  jenkins:
+    build: ./jenkins
+    image: tp30-jenkins:latest
+    container_name: tp30-jenkins
+    restart: unless-stopped
+    ports:
+      - "8081:8080"
+      - "50000:50000"
+      - "18080:18080"
+    environment:
+      DOCKER_HOST: tcp://docker-proxy:2375
+      TP30_REPO_URL: ${TP30_REPO_URL:-https://github.com/<votre-compte>/tp30-cicd.git}
+      JAVA_OPTS: "-Djenkins.install.runSetupWizard=false -Dhudson.model.DirectoryBrowserSupport.CSP="
+    volumes:
+      - jenkins_home:/var/jenkins_home
+    networks: [tp30]
+
+  ngrok:
+    image: ngrok/ngrok:latest
+    container_name: tp30-ngrok
+    restart: unless-stopped
+    command: http jenkins:8080 --log stdout
+    ports:
+      - "4040:4040"
+    environment:
+      NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN:-}
+    networks: [tp30]
+
+  app:
+    # Optionnel : l'image est normalement construite par le pipeline,
+    # ce service sert a montrer le deploiement hors CI.
+    build:
+      context: ./app
+      args:
+        APP_BUILD: local
+    image: tp30-cicd-service:latest
+    container_name: tp30-app
+    profiles: ["app"]
+    ports:
+      - "8080:8080"
+    networks: [tp30]
+
+volumes:
+  jenkins_home:
+
+networks:
+  tp30:
+    driver: bridge

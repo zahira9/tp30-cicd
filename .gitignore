@@ -1,0 +1,7 @@
+target/
+*.log
+.env
+.idea/
+*.iml
+.DS_Store
+jenkins_home/

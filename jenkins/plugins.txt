@@ -1,0 +1,8 @@
+workflow-aggregator
+git
+github
+github-branch-source
+docker-workflow
+ws-cleanup
+junit
+configuration-as-code
