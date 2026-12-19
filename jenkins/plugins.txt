@@ -1,8 +1,17 @@
 workflow-aggregator
+workflow-cps
+workflow-durable-task-step
+pipeline-stage-view
 git
 github
 github-branch-source
 docker-workflow
+docker-java-api
 ws-cleanup
 junit
+jacoco
+timestamper
+script-security
+credentials
+credentials-binding
 configuration-as-code

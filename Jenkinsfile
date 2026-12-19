@@ -2,9 +2,6 @@
 // Agent ephemere : chaque build utilise l'image applicative, qui embarque
 // JDK 17 + Maven 3.9 (voir app/Dockerfile). `mvn` est donc disponible
 // directement, sans configuration de "Global Tool" dans Jenkins.
-def IMAGE_NAME = 'tp30-cicd-service'
-def APP_PORT   = '8082'
-
 pipeline {
     agent any
 
@@ -16,7 +13,9 @@ pipeline {
     }
 
     environment {
-        APP_IMAGE = "${IMAGE_NAME}:${env.BUILD_NUMBER ?: 'local'}"
+        IMAGE_NAME = 'tp30-cicd-service'
+        APP_PORT   = '8082'
+        APP_IMAGE  = "${IMAGE_NAME}:${env.BUILD_NUMBER ?: 'local'}"
     }
 
     stages {
@@ -31,7 +30,7 @@ pipeline {
         stage('Tests & couverture') {
             steps {
                 echo '=== Tests unitaires (Surefire) + couverture (Jacoco) ==='
-                docker.image("${IMAGE_NAME}:latest").inside('-u root') {
+                docker.image("${env.IMAGE_NAME}:latest").inside('-u root') {
                     sh 'mvn -B -ntp -f app/pom.xml clean verify'
                 }
             }
