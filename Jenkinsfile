@@ -1,109 +1,93 @@
+// TP 30 - Pipeline CI/CD Jenkins / GitHub / Docker / ngrok
+// Agent ephemere : chaque build utilise l'image applicative, qui embarque
+// JDK 17 + Maven 3.9 (voir app/Dockerfile). `mvn` est donc disponible
+// directement, sans configuration de "Global Tool" dans Jenkins.
+def IMAGE_NAME = 'tp30-cicd-service'
+def APP_PORT   = '8082'
+
 pipeline {
     agent any
-
-    tools {
-        jdk 'jdk17'
-        maven 'Maven'
-    }
-
-    environment {
-        IMAGE_NAME   = 'tp30-cicd-service'
-        IMAGE_TAG    = "${env.BUILD_NUMBER}"
-        APP_BUILD    = sh(script: 'git rev-parse --short HEAD || echo local', returnStdout: true).trim()
-        CONTAINER    = "tp30-app-${env.BUILD_NUMBER}"
-        APP_PORT     = '18080'
-        DOCKER_HOST  = 'unix:///var/run/docker.sock'
-    }
 
     options {
         timestamps()
         disableConcurrentBuilds()
         buildDiscarder(logRotator(numToKeepStr: '10'))
-        timeout(time: 20, unit: 'MINUTES')
+        timeout(time: 25, unit: 'MINUTES')
+    }
+
+    environment {
+        APP_IMAGE = "${IMAGE_NAME}:${env.BUILD_NUMBER ?: 'local'}"
     }
 
     stages {
+
         stage('Checkout') {
             steps {
-                echo "Construction du commit ${APP_BUILD} (branche ${env.BRANCH_NAME ?: 'main'})"
-                sh 'git log -1 --pretty=format:"%h %an %ad %s"'
+                echo "Commit : ${env.GIT_COMMIT ?: 'local'} / branche ${env.GIT_BRANCH ?: 'main'}"
+                sh 'git log -1 --pretty=format:"%h %an %ad %s" || echo "pas de depot git"'
             }
         }
 
-        stage('Unit tests & coverage') {
+        stage('Tests & couverture') {
             steps {
-                sh 'mvn -B clean verify'
+                echo '=== Tests unitaires (Surefire) + couverture (Jacoco) ==='
+                docker.image("${IMAGE_NAME}:latest").inside('-u root') {
+                    sh 'mvn -B -ntp -f app/pom.xml clean verify'
+                }
             }
             post {
                 always {
                     junit testResults: 'app/target/surefire-reports/*.xml', allowEmptyResults: true
-                    jacoco execPattern: 'app/target/jacoco.exec', classPattern: 'app/target/classes', sourcePattern: 'app/src/main/java'
                 }
-            }
-        }
-
-        stage('Package') {
-            steps {
-                sh 'ls -lh app/target/tp30-cicd-service.jar'
             }
         }
 
         stage('Docker build') {
             steps {
-                sh '''
-                    set -eux
-                    docker build \
-                      --build-arg APP_BUILD="${APP_BUILD}" \
-                      -t ${IMAGE_NAME}:${IMAGE_TAG} \
-                      -t ${IMAGE_NAME}:latest \
-                      app
-                '''
+                script {
+                    docker.build(env.APP_IMAGE,
+                        "--build-arg APP_BUILD=${env.BUILD_NUMBER ?: 'local'} -f app/Dockerfile app")
+                }
             }
         }
 
-        stage('Docker run & smoke test') {
+        stage('Deploiement') {
             steps {
-                sh '''
-                    set -eux
-                    docker rm -f ${CONTAINER} >/dev/null 2>&1 || true
-                    docker run -d --name ${CONTAINER} -p ${APP_PORT}:8080 ${IMAGE_NAME}:${IMAGE_TAG}
-                    for i in $(seq 1 40); do
+                sh "docker rm -f tp30-app-agently || true"
+                sh "docker run -d --name tp30-app-agently -p ${APP_PORT}:8080 ${env.APP_IMAGE}"
+                sh "docker ps --filter name=tp30-app-agently --format '{{.Names}} | {{.Status}} | {{.Ports}}'"
+            }
+        }
+
+        stage('Smoke test') {
+            steps {
+                sh """
+                    for i in \$(seq 1 30); do
                       if curl -fsS http://localhost:${APP_PORT}/actuator/health | grep -q '"status":"UP"'; then
-                        echo "Application UP"
-                        ready=1; break
+                        echo "Application UP (tentative \$i)"; exit 0
                       fi
-                      sleep 2
+                      sleep 3
                     done
-                    test "${ready:-0}" = "1" || { docker logs ${CONTAINER}; exit 1; }
-                    curl -fsS http://localhost:${APP_PORT}/api/hello
-                    curl -fsS -X POST http://localhost:${APP_PORT}/api/products \
-                         -H 'Content-Type: application/json' \
-                         -d '{"name":"Produit CI/CD","price":42.0}'
-                '''
-            }
-        }
-
-        stage('Publish image') {
-            steps {
-                sh '''
-                    set -eux
-                    docker tag ${IMAGE_NAME}:${IMAGE_TAG} ${IMAGE_NAME}:build-${BUILD_NUMBER}
-                    docker images --filter "reference=${IMAGE_NAME}" --format "{{.Repository}}:{{.Tag}} {{.Size}}"
-                '''
+                    echo "Health check KO"; docker logs tp30-app-agently; exit 1
+                """
+                sh "curl -fsS http://localhost:${APP_PORT}/api/hello"
+                sh """curl -fsS -X POST http://localhost:${APP_PORT}/api/products \\
+                    -H 'Content-Type: application/json' \\
+                    -d '{"name":"Produit CI/CD","price":42.0}'"""
+                sh "curl -fsS http://localhost:${APP_PORT}/api/products"
             }
         }
     }
 
     post {
         success {
-            echo "Pipeline OK - image ${IMAGE_NAME}:${IMAGE_TAG} publiee localement"
+            echo "Pipeline OK - image ${env.APP_IMAGE} deployee et verifiee sur le port ${APP_PORT}"
         }
         always {
-            sh 'docker rm -f ${CONTAINER} >/dev/null 2>&1 || true'
-            archiveArtifacts artifacts: 'app/target/tp30-cicd-service.jar', fingerprint: true, allowEmptyArchive: true
+            sh "docker rm -f tp30-app-agently || true"
         }
         failure {
-            echo 'Pipeline EN ECHEC - consulter les logs de l etape en rouge'
+            echo 'Pipeline EN ECHEC - voir les logs de l etape rouge'
         }
     }
 }

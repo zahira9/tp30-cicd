@@ -34,6 +34,7 @@ services:
     environment:
       DOCKER_HOST: tcp://docker-proxy:2375
       TP30_REPO_URL: ${TP30_REPO_URL:-https://github.com/<votre-compte>/tp30-cicd.git}
+      TP30_REPO_BRANCH: ${TP30_REPO_BRANCH:-tp30/lab}
       JAVA_OPTS: "-Djenkins.install.runSetupWizard=false -Dhudson.model.DirectoryBrowserSupport.CSP="
     volumes:
       - jenkins_home:/var/jenkins_home

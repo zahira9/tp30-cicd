@@ -9,17 +9,16 @@ import hudson.plugins.git.UserRemoteConfig
 // depuis l'interieur du conteneur (TP30_REPO_URL injecte par docker-compose).
 def instance = Jenkins.get()
 def repoUrl = System.getenv('TP30_REPO_URL') ?: 'https://github.com/votre-compte/tp30-cicd.git'
+def branch = System.getenv('TP30_REPO_BRANCH') ?: 'tp30/lab'
 def jobName = 'tp30-pipeline'
 
 if (instance.getItem(jobName) == null) {
     def job = instance.createProject(WorkflowJob, jobName)
 
     def scm = new GitSCM([new UserRemoteConfig(repoUrl, null, null, null)])
-    scm.branches = [new BranchSpec('*/main')]
+    scm.branches = [new BranchSpec("*/${branch}")]
 
-    def definition = new CpsScmFlowDefinition(scm, 'Jenkinsfile')
-    definition.setLightweight(true)
-    job.setDefinition(definition)
+    job.setDefinition(new CpsScmFlowDefinition(scm, 'Jenkinsfile'))
     job.save()
-    println "[init] Job ${jobName} cree vers ${repoUrl}"
+    println "[init] Job ${jobName} cree vers ${repoUrl} (branche ${branch})"
 }
